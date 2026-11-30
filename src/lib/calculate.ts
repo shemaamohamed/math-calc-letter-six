@@ -124,12 +124,18 @@ export function calculateSection(
   previousStep5Fractions?: (Fraction | { num: bigint; den: bigint })[],
   selectedIndices?: number[],
   sectionIndex = 1,
-  rawChars?: string[]
+  rawChars?: string[],
+  slotOriginalIndices?: number[]
 ): SectionData {
   const n = chars.length;
   if (n === 0) {
     throw new Error('قائمة الحروف فارغة');
   }
+
+  const origIndices =
+    slotOriginalIndices && slotOriginalIndices.length === n
+      ? slotOriginalIndices
+      : chars.map((_, i) => i);
 
   // 1. الخطوة 1: القيمة الابتدائية للقسم
   const parsed = parseBaseRatio(inputVal);
@@ -189,16 +195,19 @@ export function calculateSection(
     totalSum = totalSum.add(f);
   });
 
-  // 🔵 زر انتقال الخانات (التحديد التفاعلي للخانات في القسم الحالي)
+  // 🔵 زر انتقال الخانات (التحديد التفاعلي للخانات في القسم الحالي بناءً على المؤشرات الأصلية)
   const activeSelected =
     selectedIndices !== undefined
-      ? selectedIndices.filter(i => i >= 0 && i < n)
-      : chars.map((_, i) => i);
+      ? origIndices.filter(origIdx => selectedIndices.includes(origIdx))
+      : [...origIndices];
 
   // جمع قيم الخانات المحددة فقط
   let selectedSum = new Fraction(0n, ONE);
-  activeSelected.forEach(idx => {
-    selectedSum = selectedSum.add(step5Fractions[idx]);
+  chars.forEach((_, idx) => {
+    const origIdx = origIndices[idx];
+    if (activeSelected.includes(origIdx)) {
+      selectedSum = selectedSum.add(step5Fractions[idx]);
+    }
   });
 
   // أخذ الجذر التربيعي للمجموع وجمع أول 10 أرقام بعد الفاصلة
@@ -215,7 +224,8 @@ export function calculateSection(
 
   // بناء أسطر الجدول الكاملة للقسم الحالي
   const rows: SectionRowItem[] = chars.map((char, idx) => {
-    const isSelected = activeSelected.includes(idx);
+    const origIdx = origIndices[idx];
+    const isSelected = activeSelected.includes(origIdx);
     const v2 = step2Fractions[idx];
     const v3 = step3Fractions[idx];
     const grp = charGroups[char];
@@ -223,7 +233,7 @@ export function calculateSection(
     const f5 = step5Fractions[idx];
 
     return {
-      pos: idx + 1,
+      pos: origIdx + 1,
       char,
       originalChar: rawChars?.[idx] || char,
       step2Fraction: v2,
@@ -314,28 +324,43 @@ export function calculateMultiSection(
   sections.push(sec1);
 
   // --- الأقسام اللاحقة الناتجة عن زر إضافة قسم ---
+  // تضم فقط الخانات المحددة بزر انتقال من القسم السابق، مع استدعاء كسور الأساس الثابتة (Master Base) من القسم الأول
+  const masterBaseFractions = sec1.step2Fractions;
+
   for (let s = 2; s <= K; s++) {
     const prevSec = sections[s - 2];
+    const transferredOrigIndices = prevSec.selectedIndices;
+    if (transferredOrigIndices.length === 0) {
+      break;
+    }
+
     const seedVal = prevSec.sectionResult > 0 ? prevSec.sectionResult : 1;
     const seedFrac = new Fraction(BigInt(seedVal), ONE);
 
-    // تُعاد الخطوات المعتادة لنفس الحروف، مع استخدام ناتج القسم السابق كقيمة ابتدائية جديدة
+    const transferredChars = transferredOrigIndices.map(idx => normalizedChars[idx]);
+    const transferredRawChars = transferredOrigIndices.map(idx => rawChars[idx]);
+    const transferredBaseFractions = transferredOrigIndices.map(
+      idx => masterBaseFractions[idx]
+    );
+
     const secS = calculateSection(
-      normalizedChars,
+      transferredChars,
       seedFrac,
-      undefined,
+      transferredBaseFractions,
       sectionsSelectedIndices?.[s - 1],
       s,
-      rawChars
+      transferredRawChars,
+      transferredOrigIndices
     );
     sections.push(secS);
   }
 
   // تحديد القسم الحالي المعروض فقط
+  const actualCount = sections.length;
   const targetCurrentIdx =
     activeSectionIndex !== undefined
-      ? Math.min(Math.max(1, activeSectionIndex), K)
-      : K;
+      ? Math.min(Math.max(1, activeSectionIndex), actualCount)
+      : actualCount;
 
   const currentSection = sections[targetCurrentIdx - 1];
 
@@ -364,7 +389,7 @@ export function calculateMultiSection(
     sections,
     currentSectionIndex: targetCurrentIdx,
     currentSection,
-    totalSectionsCount: K,
+    totalSectionsCount: actualCount,
     finalAnswer: currentSection.sectionResult,
     finalAnswerSingleDigit: currentSection.simplifiedSingleDigit,
     reductionSteps: currentSection.reductionSteps,

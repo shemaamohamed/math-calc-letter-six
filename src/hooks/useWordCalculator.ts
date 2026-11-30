@@ -205,7 +205,7 @@ export function useWordCalculator(initialText = ''): UseWordCalculatorReturn {
 
   const selectAll = useCallback(() => {
     if (!result) return;
-    const all = result.currentSection.rows.map((_, i) => i);
+    const all = result.currentSection.rows.map(r => r.pos - 1);
     const secIdx0 = result.currentSectionIndex - 1;
     const nextSectionsSelections = [...sectionsSelections];
     nextSectionsSelections[secIdx0] = all;
@@ -258,7 +258,7 @@ export function useWordCalculator(initialText = ''): UseWordCalculatorReturn {
     if (!result) return;
     const current = result.currentSection.selectedIndices;
     const inverted = result.currentSection.rows
-      .map((_, i) => i)
+      .map(r => r.pos - 1)
       .filter(i => !current.includes(i));
 
     const secIdx0 = result.currentSectionIndex - 1;
@@ -284,18 +284,22 @@ export function useWordCalculator(initialText = ''): UseWordCalculatorReturn {
     }
   }, [result, text, baseRatio, isCustomRatioActive, sectionsSelections, totalSectionsCount, activeSectionIndex]);
 
-  // 🔵 زر إضافة قسم جديد: يرحل ناتج القسم السابق، ويُخفي القسم السابق ويُظهر القسم الجديد فقط
+  // 🔵 زر إضافة قسم جديد: يرحل الخانات المحددة وناتج القسم السابق، ويُخفي القسم السابق ويُظهر القسم الجديد فقط
   const addSection = useCallback(() => {
     if (!text.trim() || !result) return;
+    const lastSection = result.sections[result.sections.length - 1];
+    const prevSelected = lastSection ? lastSection.selectedIndices : result.currentSection.selectedIndices;
+    if (prevSelected.length === 0) return;
+
     const nextCount = totalSectionsCount + 1;
     const nextActiveIndex = nextCount;
 
     setTotalSectionsCount(nextCount);
     setActiveSectionIndex(nextActiveIndex);
 
-    // الخانات للقسم الجديد تكون افتراضياً كافة الخانات
+    // الخانات للقسم الجديد تقتصر على الخانات المنقولة من القسم السابق وتكون محددة افتراضياً
     const nextSelections = [...sectionsSelections];
-    nextSelections[nextCount - 1] = result.normalizedChars.map((_, i) => i);
+    nextSelections[nextCount - 1] = [...prevSelected];
     setSectionsSelections(nextSelections);
 
     calculate(text, nextSelections, baseRatio, isCustomRatioActive, nextCount, nextActiveIndex);

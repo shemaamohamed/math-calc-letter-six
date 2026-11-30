@@ -70,7 +70,7 @@ export default function ResultView({
   const currentSection = result.currentSection;
   const sectionIdx = currentSection.sectionIndex;
   const totalSections = result.totalSectionsCount;
-  const totalCount = result.totalChars;
+  const totalCount = currentSection.rows.length;
   const selectedCount = currentSection.selectedCount;
   const selectedSqrt = currentSection.selectedSqrtResult;
   const isFirstSection = sectionIdx === 1;
@@ -148,9 +148,16 @@ export default function ResultView({
               </span>
               <span className="text-slate-300">•</span>
               <span>
-                المجموع الكسري الخانات:{' '}
+                المجموع الكسري للخانات:{' '}
                 <strong className="font-mono text-slate-900 font-bold" dir="ltr">
                   {currentSection.selectedSumDisplay}
+                </strong>
+              </span>
+              <span className="text-slate-300">•</span>
+              <span className="text-slate-700">
+                الحروف المحددة:{' '}
+                <strong className="text-emerald-800 font-bold">
+                  {currentSection.rows.filter(r => r.isSelected).map(r => r.char).join(' - ') || 'لا يوجد'}
                 </strong>
               </span>
             </div>
@@ -620,7 +627,8 @@ export default function ResultView({
             <Button
               type="button"
               onClick={onAddSection}
-              className="h-11 px-5 text-sm font-black bg-blue-700 hover:bg-blue-800 text-white rounded-xl shadow-xs transition-colors cursor-pointer flex items-center gap-2"
+              disabled={selectedCount === 0}
+              className="h-11 px-5 text-sm font-black bg-blue-700 hover:bg-blue-800 disabled:bg-slate-300 disabled:cursor-not-allowed text-white rounded-xl shadow-xs transition-colors cursor-pointer flex items-center gap-2"
             >
               <PlusCircle className="w-4 h-4" />
               <span>إضافة قسم جديد (القسم {totalSections + 1})</span>
