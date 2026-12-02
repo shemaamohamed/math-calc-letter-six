@@ -298,7 +298,7 @@ export function calculateMultiSection(
   text: string,
   baseRatio?: BaseRatioInput,
   sectionsSelectedIndices?: number[][],
-  totalSectionsCount = 1,
+  totalSectionsCount = 2,
   activeSectionIndex?: number
 ): MultiSectionCalculationResult {
   const { rawChars, normalizedChars } = normalizeArabicText(text);
@@ -309,57 +309,152 @@ export function calculateMultiSection(
   }
 
   const baseParsed = parseBaseRatio(baseRatio);
-  const K = Math.max(1, totalSectionsCount || 1);
+  // القسم 1 مخفي وثابت دائماً + قسم ظاهر واحد على الأقل (القسم 2 فما فوق)
+  const K = Math.max(2, totalSectionsCount || 2);
   const sections: SectionData[] = [];
 
-  // --- القسم 1 ---
+  // --- القسم 1 (المخفي الثابت): يحسب جميع الخانات بلا استثناء ويثبت مصفوفة الأساس (Base Rule) ---
   const sec1 = calculateSection(
     normalizedChars,
     baseParsed.fraction,
     undefined,
-    sectionsSelectedIndices?.[0],
+    undefined,
     1,
     rawChars
   );
+  sec1.isBackground = true;
+  sec1.name = 'القسم 1 (المخفي الثابت)';
   sections.push(sec1);
 
-  // --- الأقسام اللاحقة الناتجة عن زر إضافة قسم ---
-  // تضم فقط الخانات المحددة بزر انتقال من القسم السابق، مع استدعاء كسور الأساس الثابتة (Master Base) من القسم الأول
+  // حفظ مصفوفة قاعدة الأساس الثابتة من الخطوة 2 في القسم الأول كمرجع لا يتغير
   const masterBaseFractions = sec1.step2Fractions;
 
+  // --- الأقسام الظاهرة (القسم 2 وما بعده عند الضغط على زر إضافة قسم) ---
   for (let s = 2; s <= K; s++) {
     const prevSec = sections[s - 2];
-    const transferredOrigIndices = prevSec.selectedIndices;
-    if (transferredOrigIndices.length === 0) {
-      break;
-    }
-
+    // زر إضافة قسم يمرر الناتج النهائي الصحيح فقط من القسم السابق
     const seedVal = prevSec.sectionResult > 0 ? prevSec.sectionResult : 1;
     const seedFrac = new Fraction(BigInt(seedVal), ONE);
 
-    const transferredChars = transferredOrigIndices.map(idx => normalizedChars[idx]);
-    const transferredRawChars = transferredOrigIndices.map(idx => rawChars[idx]);
-    const transferredBaseFractions = transferredOrigIndices.map(
-      idx => masterBaseFractions[idx]
+    // الخانات المحددة بزر انتقال داخل القسم الحالي فقط (افتراضياً جميع الخانات محددة)
+    const rawSel = sectionsSelectedIndices?.[s - 1];
+    const checkedOrigIndices =
+      rawSel !== undefined
+        ? Array.from(new Set(rawSel.filter(i => i >= 0 && i < n))).sort((a, b) => a - b)
+        : normalizedChars.map((_, i) => i);
+
+    if (checkedOrigIndices.length === 0) {
+      const emptyRows: SectionRowItem[] = normalizedChars.map((char, origIdx) => {
+        const baseFrac = masterBaseFractions[origIdx];
+        return {
+          pos: origIdx + 1,
+          char,
+          originalChar: rawChars[origIdx] || char,
+          step2Fraction: baseFrac,
+          step2FractionDisplay: baseFrac.toString(),
+          step3Fraction: new Fraction(0n, ONE),
+          step3FractionDisplay: '-',
+          step4GroupFraction: new Fraction(0n, ONE),
+          step4GroupFractionDisplay: '-',
+          step5PercentageFraction: new Fraction(0n, ONE),
+          step5PercentageDisplay: '-',
+          finalFraction: new Fraction(0n, ONE),
+          finalFractionDisplay: '-',
+          isSelected: false,
+        };
+      });
+
+      const emptySqrt = createEmptySqrtResult();
+      sections.push({
+        sectionIndex: s,
+        name: `القسم ${s}`,
+        inputVal: seedVal,
+        inputDisplay: seedFrac.toString(),
+        inputFraction: seedFrac,
+        chars: [],
+        sum1: seedFrac,
+        sum2: new Fraction(0n, ONE),
+        step2Fractions: [],
+        step3Fractions: [],
+        charGroups: {},
+        step5PercentageFractions: [],
+        step5Fractions: [],
+        totalSum: new Fraction(0n, ONE),
+        rows: emptyRows,
+        selectedIndices: [],
+        selectedCount: 0,
+        selectedSumFraction: new Fraction(0n, ONE),
+        selectedSumDisplay: '0',
+        selectedSqrtResult: emptySqrt,
+        sectionResult: 0,
+        simplifiedSingleDigit: 0,
+        reductionSteps: [0],
+        isBackground: false,
+        step6RatioFractions: [],
+        finalFractions: [],
+        sqrtResult: emptySqrt,
+        extracted10DigitSum: 0,
+        sum5: new Fraction(HUNDRED, ONE),
+        iterationIndex: s,
+      });
+      continue;
+    }
+
+    // استدعاء قيم الخانات المحددة فقط من قاعدة الأساس الثابتة (Master Base) من القسم الأول
+    const activeChars = checkedOrigIndices.map(idx => normalizedChars[idx]);
+    const activeRawChars = checkedOrigIndices.map(idx => rawChars[idx]);
+    const activeBaseFractions = checkedOrigIndices.map(idx => masterBaseFractions[idx]);
+
+    const activeCalc = calculateSection(
+      activeChars,
+      seedFrac,
+      activeBaseFractions,
+      checkedOrigIndices,
+      s,
+      activeRawChars,
+      checkedOrigIndices
     );
 
-    const secS = calculateSection(
-      transferredChars,
-      seedFrac,
-      transferredBaseFractions,
-      sectionsSelectedIndices?.[s - 1],
-      s,
-      transferredRawChars,
-      transferredOrigIndices
-    );
-    sections.push(secS);
+    // بناء جدول العرض الكامل لكل الحروف (المحددة بحساباتها، وغير المحددة متاحة للتفعيل بزر انتقال)
+    const activeRowByOrigIdx = new Map<number, SectionRowItem>();
+    activeCalc.rows.forEach(r => {
+      activeRowByOrigIdx.set(r.pos - 1, r);
+    });
+
+    const fullRows: SectionRowItem[] = normalizedChars.map((char, origIdx) => {
+      const activeRow = activeRowByOrigIdx.get(origIdx);
+      if (activeRow) {
+        return activeRow;
+      }
+      const baseFrac = masterBaseFractions[origIdx];
+      return {
+        pos: origIdx + 1,
+        char,
+        originalChar: rawChars[origIdx] || char,
+        step2Fraction: baseFrac,
+        step2FractionDisplay: baseFrac.toString(),
+        step3Fraction: new Fraction(0n, ONE),
+        step3FractionDisplay: '-',
+        step4GroupFraction: new Fraction(0n, ONE),
+        step4GroupFractionDisplay: '-',
+        step5PercentageFraction: new Fraction(0n, ONE),
+        step5PercentageDisplay: '-',
+        finalFraction: new Fraction(0n, ONE),
+        finalFractionDisplay: '-',
+        isSelected: false,
+      };
+    });
+
+    activeCalc.rows = fullRows;
+    activeCalc.isBackground = false;
+    sections.push(activeCalc);
   }
 
-  // تحديد القسم الحالي المعروض فقط
+  // تحديد القسم الظاهر الحالي المعروض فقط (يبدأ دائماً من القسم 2 فما فوق)
   const actualCount = sections.length;
   const targetCurrentIdx =
     activeSectionIndex !== undefined
-      ? Math.min(Math.max(1, activeSectionIndex), actualCount)
+      ? Math.min(Math.max(2, activeSectionIndex), actualCount)
       : actualCount;
 
   const currentSection = sections[targetCurrentIdx - 1];

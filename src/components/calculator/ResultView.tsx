@@ -61,12 +61,16 @@ export default function ResultView({
   const [filterMode, setFilterMode] = useState<'all' | 'selected' | 'unselected'>('all');
   // حالة الطي/الفتح لجدول التدقيق الحسابي للخطوات المعتادة
   const [showAuditDetails, setShowAuditDetails] = useState(false);
+  // حالة عرض/إخفاء القسم الأول المخفي التأسيسي
+  const [showHiddenSection1, setShowHiddenSection1] = useState(false);
 
   if (!result) {
     return null;
   }
 
   // استخدام كائن القسم الحالي فقط للعرض والحساب
+  const hiddenSection1 = result.sections[0];
+  const visibleSections = result.sections.filter(s => s.sectionIndex >= 2);
   const currentSection = result.currentSection;
   const sectionIdx = currentSection.sectionIndex;
   const totalSections = result.totalSectionsCount;
@@ -86,27 +90,49 @@ export default function ResultView({
     return currentSection.rows;
   }, [currentSection.rows, filterMode]);
 
-  // عرض الأرقام العشرة المنقطة باتجاه LTR الرياضي المعزول
-  const renderDottedDigits = (intPart: string, first10Digits: string) => {
+  // عرض الأرقام العشرة المنقطة والقيمة العشرية الكاملة للجذر باتجاه LTR المعزول
+  const renderDottedDigits = (intPart: string, first10Digits: string, fullString?: string) => {
     const digits = first10Digits.split('');
+    const restAfter10 =
+      fullString && fullString.includes('.')
+        ? fullString.split('.')[1]?.slice(10) || ''
+        : '';
+
     return (
-      <div
-        dir="ltr"
-        style={{ direction: 'ltr', unicodeBidi: 'isolate' }}
-        className="p-3.5 bg-white text-slate-900 rounded-xl border border-slate-200 flex flex-wrap items-center justify-center gap-2 font-mono text-base sm:text-lg shadow-sm w-full min-w-0"
-      >
-        <span className="text-slate-950 font-black break-all max-w-full text-center leading-relaxed">
-          {intPart}.
-        </span>
-        <div className="inline-flex items-center gap-1.5 sm:gap-2 bg-slate-50 px-2.5 sm:px-3 py-1 rounded-lg border border-slate-200 flex-shrink-0">
-          {digits.map((digit, idx) => (
-            <div key={idx} className="flex flex-col items-center">
-              <span className="w-1.5 h-1.5 rounded-full bg-amber-500 mb-1" />
-              <span className="text-slate-950 font-black text-sm sm:text-base">{digit}</span>
-            </div>
-          ))}
+      <div className="space-y-2 w-full min-w-0">
+        <div
+          dir="ltr"
+          style={{ direction: 'ltr', unicodeBidi: 'isolate' }}
+          className="p-3.5 bg-white text-slate-900 rounded-xl border border-slate-200 flex flex-wrap items-center justify-center gap-2 font-mono text-base sm:text-lg shadow-sm w-full min-w-0"
+        >
+          <span className="text-slate-950 font-black break-all max-w-full text-center leading-relaxed">
+            {intPart}.
+          </span>
+          <div className="inline-flex items-center gap-1.5 sm:gap-2 bg-slate-50 px-2.5 sm:px-3 py-1 rounded-lg border border-slate-200 flex-shrink-0">
+            {digits.map((digit, idx) => (
+              <div key={idx} className="flex flex-col items-center">
+                <span className="w-1.5 h-1.5 rounded-full bg-amber-500 mb-1" />
+                <span className="text-slate-950 font-black text-sm sm:text-base">{digit}</span>
+              </div>
+            ))}
+          </div>
+          <span className="text-slate-400 font-bold tracking-widest text-sm flex-shrink-0">...</span>
         </div>
-        <span className="text-slate-400 font-bold tracking-widest text-sm flex-shrink-0">...</span>
+
+        {fullString && (
+          <div
+            dir="ltr"
+            style={{ direction: 'ltr', unicodeBidi: 'isolate' }}
+            className="px-3 py-2 bg-white rounded-lg border border-slate-200 text-xs font-mono text-center break-all leading-relaxed"
+          >
+            <span className="text-[11px] font-sans font-bold text-slate-500 ml-2" dir="rtl">
+              القيمة العشرية الكاملة للجذر:{' '}
+            </span>
+            <span className="font-black text-slate-900">{intPart}.</span>
+            <span className="font-black text-amber-700 bg-amber-50 px-1 rounded">{first10Digits}</span>
+            <span className="text-slate-500">{restAfter10}</span>
+          </div>
+        )}
       </div>
     );
   };
@@ -142,6 +168,8 @@ export default function ResultView({
                 </strong>
                 {isFirstSection ? (
                   <span className="text-slate-400 text-xs mr-1">(النسبة المدخلة)</span>
+                ) : sectionIdx === 2 ? (
+                  <span className="text-emerald-700 text-xs mr-1 font-bold">(مرحّلة من القسم 1 المخفي)</span>
                 ) : (
                   <span className="text-emerald-700 text-xs mr-1 font-bold">(مرحّلة من القسم السابق)</span>
                 )}
@@ -183,12 +211,78 @@ export default function ResultView({
         </div>
       </div>
 
-      {/* شريط التبديل بين الأقسام المُنشأة (يُعرض القسم المختار فقط) */}
-      {totalSections > 1 && (
+      {/* شريط ملخص القسم الأول المخفي الثابت (قاعدة الأساس والبذرة الأولية) */}
+      {hiddenSection1 && (
+        <div className="rounded-xl bg-slate-100/90 border border-slate-200 px-3.5 py-2.5 text-xs space-y-2">
+          <div className="flex items-center justify-between flex-wrap gap-2">
+            <div className="flex items-center gap-2 flex-wrap text-slate-700">
+              <span className="px-2 py-0.5 rounded bg-slate-800 text-white font-bold text-[11px]">
+                القسم 1 المخفي الثابت
+              </span>
+              <span>
+                الأساس المدخل:{' '}
+                <strong className="font-mono text-slate-900" dir="ltr">
+                  {hiddenSection1.inputDisplay}
+                </strong>
+              </span>
+              <span className="text-slate-300">•</span>
+              <span>
+                البذرة المستخرجة للقسم 2:{' '}
+                <strong className="font-mono text-blue-800 font-black" dir="ltr">
+                  {hiddenSection1.sectionResult}
+                </strong>
+              </span>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => setShowHiddenSection1(!showHiddenSection1)}
+              className="text-[11px] font-bold text-blue-700 hover:text-blue-900 underline-offset-2 hover:underline cursor-pointer"
+            >
+              {showHiddenSection1 ? 'إخفاء تفاصيل القسم المخفي' : 'معاينة قاعدة الأساس والقسم المخفي'}
+            </button>
+          </div>
+
+          {showHiddenSection1 && (
+            <div className="pt-2 border-t border-slate-200 space-y-2 text-[11px]">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="font-bold text-slate-700">قاعدة الأساس الثابتة (الخطوة 2):</span>
+                {hiddenSection1.rows.map((r) => (
+                  <span
+                    key={`base-${r.pos}`}
+                    className="inline-flex items-center gap-1 bg-white px-2 py-0.5 rounded border border-red-200 font-mono text-red-700 font-bold"
+                    dir="ltr"
+                  >
+                    <span className="font-sans text-slate-800">{r.char}</span>:{' '}
+                    {r.step2FractionDisplay}
+                  </span>
+                ))}
+                <span className="font-mono font-bold text-slate-700" dir="ltr">
+                  (S2 = {hiddenSection1.sum2.toString()})
+                </span>
+              </div>
+              <div className="flex flex-wrap items-center gap-2 text-slate-600 font-mono" dir="ltr">
+                <span>Sum = {hiddenSection1.selectedSumDisplay}</span>
+                <span>|</span>
+                <span className="break-all">
+                  √ = {hiddenSection1.selectedSqrtResult.fullString}
+                </span>
+                <span>|</span>
+                <span className="font-bold text-emerald-700">
+                  Seed = {hiddenSection1.sectionResult}
+                </span>
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* شريط التبديل بين الأقسام الظاهرة المُنشأة (يُعرض القسم المختار فقط) */}
+      {visibleSections.length > 1 && (
         <div className="p-2.5 bg-slate-100/80 rounded-xl border border-slate-200 flex items-center justify-between gap-2 flex-wrap">
           <div className="flex items-center gap-1.5 flex-wrap">
             <span className="text-xs font-bold text-slate-600 ml-1">عرض القسم:</span>
-            {result.sections.map((sec) => (
+            {visibleSections.map((sec) => (
               <button
                 key={sec.sectionIndex}
                 type="button"
@@ -278,7 +372,7 @@ export default function ResultView({
                     <th className="p-2 w-12 text-center">#</th>
                     <th className="p-2 w-14 text-center">الحرف</th>
                     <th className="p-2 text-center">
-                      {isFirstSection ? 'خطوة 2 (i²/n)' : 'خطوة 2 (كسر مرحل)'}
+                      {isFirstSection ? 'خطوة 2 (i²/n)' : 'خطوة 2 (قاعدة الأساس)'}
                     </th>
                     <th className="p-2 text-center">خطوة 3 ((v2/S2) × القيمة)</th>
                     <th className="p-2 text-center">خطوة 4 (جمع الحرف)</th>
@@ -287,7 +381,9 @@ export default function ResultView({
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
-                  {currentSection.rows.map((row) => (
+                  {currentSection.rows
+                    .filter(row => row.isSelected)
+                    .map((row) => (
                     <tr key={`audit-${row.pos}`} className="hover:bg-slate-50/50">
                       <td className="p-2 text-center font-mono font-bold" dir="ltr">
                         #{row.pos}
@@ -551,7 +647,8 @@ export default function ResultView({
 
               {renderDottedDigits(
                 selectedSqrt.intPart,
-                selectedSqrt.first10AfterDot
+                selectedSqrt.first10AfterDot,
+                selectedSqrt.fullString
               )}
 
               <div className="text-xs text-slate-500 text-center font-mono font-medium" dir="ltr">
@@ -605,12 +702,12 @@ export default function ResultView({
               </h3>
             </div>
             <p className="text-xs text-slate-600 leading-relaxed max-w-xl">
-              عند الضغط، يتم ترحيل ناتج القسم الحالي (<strong className="font-mono text-blue-900">{currentSection.sectionResult}</strong>) كقيمة ابتدائية جديدة للقسم القادم، مع إخفاء حسابات الأقسام السابقة وعرض القسم الجديد فقط.
+              عند الضغط، يتم ترحيل الناتج النهائي الصحيح فقط (<strong className="font-mono text-blue-900">{currentSection.sectionResult}</strong>) كقيمة ابتدائية جديدة للقسم القادم دون نقل أو تكرار تفصيل الخانات السابقة.
             </p>
           </div>
 
           <div className="flex items-center gap-2 flex-shrink-0">
-            {totalSections > 1 && (
+            {totalSections > 2 && (
               <Button
                 type="button"
                 variant="outline"

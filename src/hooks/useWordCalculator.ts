@@ -53,8 +53,9 @@ export interface UseWordCalculatorReturn {
 export function useWordCalculator(initialText = ''): UseWordCalculatorReturn {
   const [text, setTextState] = useState(initialText);
   const [result, setResult] = useState<MultiSectionCalculationResult | null>(null);
-  const [totalSectionsCount, setTotalSectionsCount] = useState<number>(1);
-  const [activeSectionIndex, setActiveSectionIndex] = useState<number>(1);
+  // القسم 1 مخفي وثابت + القسم 2 هو القسم الظاهر الأول
+  const [totalSectionsCount, setTotalSectionsCount] = useState<number>(2);
+  const [activeSectionIndex, setActiveSectionIndex] = useState<number>(2);
   const [sectionsSelections, setSectionsSelections] = useState<number[][]>([]);
   
   const [baseRatio, setBaseRatio] = useState<BaseRatioState>({
@@ -69,8 +70,8 @@ export function useWordCalculator(initialText = ''): UseWordCalculatorReturn {
     setTextState(newText);
     setError('');
     setSectionsSelections([]);
-    setTotalSectionsCount(1);
-    setActiveSectionIndex(1);
+    setTotalSectionsCount(2);
+    setActiveSectionIndex(2);
   }, []);
 
   const calculate = useCallback(
@@ -284,12 +285,11 @@ export function useWordCalculator(initialText = ''): UseWordCalculatorReturn {
     }
   }, [result, text, baseRatio, isCustomRatioActive, sectionsSelections, totalSectionsCount, activeSectionIndex]);
 
-  // 🔵 زر إضافة قسم جديد: يرحل الخانات المحددة وناتج القسم السابق، ويُخفي القسم السابق ويُظهر القسم الجديد فقط
+  // 🔵 زر إضافة قسم جديد: يرحل الناتج النهائي الصحيح فقط كقيمة ابتدائية للقسم الجديد
   const addSection = useCallback(() => {
     if (!text.trim() || !result) return;
     const lastSection = result.sections[result.sections.length - 1];
-    const prevSelected = lastSection ? lastSection.selectedIndices : result.currentSection.selectedIndices;
-    if (prevSelected.length === 0) return;
+    if (!lastSection || lastSection.selectedCount === 0) return;
 
     const nextCount = totalSectionsCount + 1;
     const nextActiveIndex = nextCount;
@@ -297,19 +297,19 @@ export function useWordCalculator(initialText = ''): UseWordCalculatorReturn {
     setTotalSectionsCount(nextCount);
     setActiveSectionIndex(nextActiveIndex);
 
-    // الخانات للقسم الجديد تقتصر على الخانات المنقولة من القسم السابق وتكون محددة افتراضياً
+    // القسم الجديد يبدأ بقيمة الناتج النهائي فقط مع إتاحة جميع الخانات للتحديد
     const nextSelections = [...sectionsSelections];
-    nextSelections[nextCount - 1] = [...prevSelected];
+    nextSelections[nextCount - 1] = result.normalizedChars.map((_, i) => i);
     setSectionsSelections(nextSelections);
 
     calculate(text, nextSelections, baseRatio, isCustomRatioActive, nextCount, nextActiveIndex);
   }, [text, result, totalSectionsCount, sectionsSelections, baseRatio, isCustomRatioActive, calculate]);
 
-  // حذف آخر قسم والرجوع للقسم السابق
+  // حذف آخر قسم ظاهر والرجوع للقسم السابق (بحد أدنى القسم 2)
   const removeLastSection = useCallback(() => {
-    if (totalSectionsCount <= 1) return;
+    if (totalSectionsCount <= 2) return;
     const nextCount = totalSectionsCount - 1;
-    const nextActiveIndex = Math.min(activeSectionIndex, nextCount);
+    const nextActiveIndex = Math.min(Math.max(2, activeSectionIndex), nextCount);
 
     setTotalSectionsCount(nextCount);
     setActiveSectionIndex(nextActiveIndex);
@@ -320,10 +320,10 @@ export function useWordCalculator(initialText = ''): UseWordCalculatorReturn {
     calculate(text, nextSelections, baseRatio, isCustomRatioActive, nextCount, nextActiveIndex);
   }, [totalSectionsCount, activeSectionIndex, sectionsSelections, text, baseRatio, isCustomRatioActive, calculate]);
 
-  // التنقل لعرض قسم معين فقط
+  // التنقل لعرض قسم ظاهر معين فقط
   const setActiveSection = useCallback(
     (targetIdx: number) => {
-      if (targetIdx < 1 || targetIdx > totalSectionsCount) return;
+      if (targetIdx < 2 || targetIdx > totalSectionsCount) return;
       setActiveSectionIndex(targetIdx);
       if (result) {
         calculate(text, sectionsSelections, baseRatio, isCustomRatioActive, totalSectionsCount, targetIdx);
@@ -335,8 +335,8 @@ export function useWordCalculator(initialText = ''): UseWordCalculatorReturn {
   const reset = useCallback(() => {
     setTextState('');
     setResult(null);
-    setTotalSectionsCount(1);
-    setActiveSectionIndex(1);
+    setTotalSectionsCount(2);
+    setActiveSectionIndex(2);
     setSectionsSelections([]);
     setBaseRatio({ num: BASE_VALUE.toString(), den: '1' });
     setIsCustomRatioActive(true);
