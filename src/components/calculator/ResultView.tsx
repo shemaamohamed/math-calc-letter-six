@@ -142,73 +142,107 @@ export default function ResultView({
       {/* ============================================================ */}
       {/* 1. شريط رأس القسم الحالي والناتج المعتمد                     */}
       {/* ============================================================ */}
-      <div className="p-4 sm:p-5 rounded-2xl bg-white border border-blue-200 shadow-sm flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-        <div className="flex items-center gap-3">
-          <div className="w-11 h-11 rounded-xl bg-blue-700 text-white flex items-center justify-center flex-shrink-0 shadow-2xs font-bold text-lg font-mono">
-            {sectionIdx}
-          </div>
-          <div>
-            <div className="flex items-center gap-2 flex-wrap">
-              <h2 className="text-sm sm:text-base font-black text-slate-900">
-                حساب وتوضيح {currentSection.name} فقط
-              </h2>
-              <span className="text-xs bg-blue-50 text-blue-800 px-2.5 py-0.5 rounded-md font-bold border border-blue-200">
-                القسم {sectionIdx} من إجمالي {totalSections}
-              </span>
-              <span className="text-xs bg-emerald-50 text-emerald-800 px-2 py-0.5 rounded-md font-bold border border-emerald-200">
-                {selectedCount} من {totalCount} خانات محددة
-              </span>
+      <div className="p-4 sm:p-5 rounded-2xl bg-white border border-blue-200 shadow-sm flex flex-col gap-3.5">
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+          <div className="flex items-center gap-3">
+            <div className="w-11 h-11 rounded-xl bg-blue-700 text-white flex items-center justify-center flex-shrink-0 shadow-2xs font-bold text-lg font-mono">
+              {sectionIdx}
             </div>
+            <div>
+              <div className="flex items-center gap-2 flex-wrap">
+                <h2 className="text-sm sm:text-base font-black text-slate-900">
+                  حساب وتوضيح {currentSection.name} فقط
+                </h2>
+                <span className="text-xs bg-blue-50 text-blue-800 px-2.5 py-0.5 rounded-md font-bold border border-blue-200">
+                  القسم {sectionIdx} من إجمالي {totalSections}
+                </span>
+                <span className="text-xs bg-emerald-50 text-emerald-800 px-2 py-0.5 rounded-md font-bold border border-emerald-200">
+                  {selectedCount} من {totalCount} خانات محددة
+                </span>
+              </div>
 
-            <div className="text-xs sm:text-sm text-slate-600 mt-1 font-semibold flex items-center gap-2 flex-wrap">
-              <span>
-                القيمة الابتدائية للقسم:{' '}
-                <strong className="font-mono text-blue-900 font-bold" dir="ltr">
-                  {currentSection.inputDisplay}
-                </strong>
-                {isFirstSection ? (
-                  <span className="text-slate-400 text-xs mr-1">(النسبة المدخلة)</span>
-                ) : sectionIdx === 2 ? (
-                  <span className="text-emerald-700 text-xs mr-1 font-bold">(مرحّلة من القسم 1 المخفي)</span>
-                ) : (
-                  <span className="text-emerald-700 text-xs mr-1 font-bold">(مرحّلة من القسم السابق)</span>
-                )}
-              </span>
-              <span className="text-slate-300">•</span>
-              <span>
-                المجموع الكسري للخانات:{' '}
-                <strong className="font-mono text-slate-900 font-bold" dir="ltr">
-                  {currentSection.selectedSumDisplay}
-                </strong>
-              </span>
-              <span className="text-slate-300">•</span>
-              <span className="text-slate-700">
-                الحروف المحددة:{' '}
-                <strong className="text-emerald-800 font-bold">
-                  {currentSection.rows.filter(r => r.isSelected).map(r => r.char).join(' - ') || 'لا يوجد'}
-                </strong>
+              <div className="text-xs sm:text-sm text-slate-600 mt-1 font-semibold flex items-center gap-2 flex-wrap">
+                <span>
+                  القيمة الابتدائية للقسم:{' '}
+                  <strong className="font-mono text-blue-900 font-bold" dir="ltr">
+                    {currentSection.inputDisplay}
+                  </strong>
+                  {isFirstSection ? (
+                    <span className="text-slate-400 text-xs mr-1">(النسبة المدخلة)</span>
+                  ) : sectionIdx === 2 ? (
+                    <span className="text-emerald-700 text-xs mr-1 font-bold">(مرحّلة من القسم 1 المخفي)</span>
+                  ) : (
+                    <span className="text-emerald-700 text-xs mr-1 font-bold">(مرحّلة من القسم السابق)</span>
+                  )}
+                </span>
+                <span className="text-slate-300">•</span>
+                <span>
+                  المجموع الكسري للخانات:{' '}
+                  <strong className="font-mono text-slate-900 font-bold" dir="ltr">
+                    {currentSection.selectedSumDisplay}
+                  </strong>
+                </span>
+                <span className="text-slate-300">•</span>
+                <span className="text-slate-700">
+                  الحروف المحددة:{' '}
+                  <strong className="text-emerald-800 font-bold">
+                    {currentSection.rows.filter(r => r.isSelected).map(r => r.char).join(' - ') || 'لا يوجد'}
+                  </strong>
+                </span>
+              </div>
+            </div>
+          </div>
+
+          {/* عرض الناتج النهائي المعتمد للقسم الحالي */}
+          <div className="flex items-center gap-3 self-end sm:self-center">
+            <div className="px-5 py-2 bg-emerald-50 rounded-xl border border-emerald-300 flex items-center gap-2 shadow-2xs">
+              <span className="text-xs font-bold text-slate-700">ناتج القسم الحالي:</span>
+              <span className="text-2xl sm:text-3xl font-black text-emerald-800 font-mono tracking-tight" dir="ltr">
+                {currentSection.sectionResult}
               </span>
             </div>
+            {currentSection.reductionSteps.length > 1 && (
+              <div className="px-3 py-1.5 bg-slate-50 rounded-xl border border-slate-200 flex items-center gap-1.5">
+                <span className="text-xs font-medium text-slate-600">المفرد:</span>
+                <span className="font-black text-slate-900 font-mono text-base" dir="ltr">
+                  {currentSection.simplifiedSingleDigit}
+                </span>
+              </div>
+            )}
           </div>
         </div>
 
-        {/* عرض الناتج النهائي المعتمد للقسم الحالي */}
-        <div className="flex items-center gap-3 self-end sm:self-center">
-          <div className="px-5 py-2 bg-emerald-50 rounded-xl border border-emerald-300 flex items-center gap-2 shadow-2xs">
-            <span className="text-xs font-bold text-slate-700">ناتج القسم الحالي:</span>
-            <span className="text-2xl sm:text-3xl font-black text-emerald-800 font-mono tracking-tight" dir="ltr">
-              {currentSection.sectionResult}
-            </span>
-          </div>
-          {currentSection.reductionSteps.length > 1 && (
-            <div className="px-3 py-1.5 bg-slate-50 rounded-xl border border-slate-200 flex items-center gap-1.5">
-              <span className="text-xs font-medium text-slate-600">المفرد:</span>
-              <span className="font-black text-slate-900 font-mono text-base" dir="ltr">
-                {currentSection.simplifiedSingleDigit}
+        {/* الجواب النهائي للقسم الأول الثابت المخفي */}
+        {hiddenSection1 && (
+          <div className="pt-3 border-t border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+            <div className="flex items-center gap-2 flex-wrap text-xs sm:text-sm">
+              <span className="font-black text-slate-800">
+                الجواب النهائي للقسم الأول (الثابت المخفي):
+              </span>
+              <span className="text-[11px] text-slate-500 font-mono break-all" dir="ltr">
+                √({hiddenSection1.selectedSumDisplay}) = {hiddenSection1.selectedSqrtResult.intPart}.
+                {hiddenSection1.selectedSqrtResult.first10AfterDot}...
               </span>
             </div>
-          )}
-        </div>
+
+            <div className="flex items-center gap-2 self-end sm:self-center flex-shrink-0">
+              <div className="px-4 py-1.5 bg-blue-50 rounded-xl border border-blue-300 flex items-center gap-2 shadow-2xs">
+                <span className="text-xs font-bold text-blue-900">الجواب النهائي (القسم 1):</span>
+                <span className="text-xl sm:text-2xl font-black text-blue-800 font-mono tracking-tight" dir="ltr">
+                  {hiddenSection1.sectionResult}
+                </span>
+              </div>
+              {hiddenSection1.reductionSteps.length > 1 && (
+                <div className="px-2.5 py-1 bg-slate-50 rounded-lg border border-slate-200 flex items-center gap-1">
+                  <span className="text-[11px] font-medium text-slate-600">المفرد:</span>
+                  <span className="font-black text-slate-900 font-mono text-sm" dir="ltr">
+                    {hiddenSection1.simplifiedSingleDigit}
+                  </span>
+                </div>
+              )}
+            </div>
+          </div>
+        )}
       </div>
 
       {/* شريط ملخص القسم الأول المخفي الثابت (قاعدة الأساس والبذرة الأولية) */}
